@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AdminsController;
+use App\Http\Controllers\Api\AuthenticatorEnrollmentController;
 use App\Http\Controllers\Api\BankAccountController;
 use App\Http\Controllers\Api\BulkMessageController;
 use App\Http\Controllers\Api\CalendarController;
@@ -181,6 +182,11 @@ Route::middleware([
         Route::post('/', 'store');
         Route::put('{id}', 'update');
         Route::delete('{id}', 'destroy');
+    });
+
+    Route::prefix('profile/authenticator')->controller(AuthenticatorEnrollmentController::class)->group(function () {
+        Route::post('/', 'store');
+        Route::post('/confirm', 'confirm');
     });
 
     // Phone verification session routes (excluded from RequirePhoneVerification middleware)

@@ -34,6 +34,7 @@
         "persian-datepicker": "^1.2.0",
         "pinia": "^3.0.4",
         "primevue": "^4.4.1",
+        "qrcode": "^1.5.4",
         "resumablejs": "^1.1.0",
         "select2": "4.1.0-rc.0",
         "simple-line-icons": "^2.5.1",
