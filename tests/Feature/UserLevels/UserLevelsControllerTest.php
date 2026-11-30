@@ -658,6 +658,22 @@ class UserLevelsControllerTest extends TestCase
             [$level100->id, $level200->id, $level300->id],
             $attachedLevelIds
         );
+
+        $events = DB::table('citizen_unseen_events')
+            ->where('user_id', $user->id)
+            ->where('event_type', 'level_up')
+            ->orderBy('occurred_at')
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(3, $events);
+        $expectedPrevious = [null, $level100->id, $level200->id];
+        foreach ($events as $index => $event) {
+            $payload = json_decode($event->payload, true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame($expectedPrevious[$index], $payload['previous_level']['id'] ?? null);
+            $this->assertSame($achievedIds[$index], $payload['new_level']['id']);
+            $this->assertNull($payload['reward']);
+            $this->assertNull($event->seen_at);
+        }
     }
 
     public function test_promote_returns_updated_user_resource_structure(): void

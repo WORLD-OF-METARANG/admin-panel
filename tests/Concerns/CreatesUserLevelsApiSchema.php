@@ -14,6 +14,16 @@ trait CreatesUserLevelsApiSchema
         $this->setUpLevelsApiSchema();
         $this->ensureUsersScoreColumn();
         $this->createLevelUserPivotTable();
+        Schema::create('citizen_unseen_events', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->string('event_type');
+            $table->unsignedBigInteger('source_id');
+            $table->dateTime('occurred_at', 6);
+            $table->dateTime('seen_at', 6)->nullable();
+            $table->json('payload');
+            $table->unique(['user_id', 'event_type', 'source_id']);
+        });
     }
 
     private function ensureUsersScoreColumn(): void
