@@ -569,6 +569,52 @@ class UserLevelsControllerTest extends TestCase
         $this->assertDatabaseCount('level_user', 1);
     }
 
+    public function test_promote_credits_prize_and_queues_confirmed_reward_once(): void
+    {
+        $this->actingAsSuperAdmin();
+        $user = User::factory()->create(['score' => 0]);
+        $level = Level::factory()->withScore(100)->create();
+        $prize = $level->prize()->create([
+            'psc' => 50000, 'blue' => 3, 'red' => 2, 'yellow' => 0, 'effect' => 1, 'satisfaction' => 0.25,
+        ]);
+        DB::table('system_variables')->insert(['name' => 'psc', 'value' => '40000']);
+        DB::table('wallets')->insert(['user_id' => $user->id, 'blue' => 3]);
+        DB::table('wallet_mutation_operations')->insert([
+            'idempotency_key' => "level-prize:{$user->id}:{$prize->id}:blue",
+            'user_id' => $user->id, 'asset' => 'blue', 'direction' => 'credit', 'amount' => '3.0000000000',
+        ]);
+
+        $request = ['user_id' => $user->id, 'score' => 100];
+        $this->postJson(self::PROMOTE_PATH, $request)->assertOk();
+        $this->postJson(self::PROMOTE_PATH, $request)->assertOk();
+
+        $this->assertDatabaseCount('citizen_unseen_events', 1);
+        $this->assertDatabaseCount('wallet_mutation_operations', 5);
+        $this->assertDatabaseHas('recieved_level_prizes', ['user_id' => $user->id, 'level_prize_id' => $prize->id]);
+        $this->assertDatabaseHas('wallets', [
+            'user_id' => $user->id, 'psc' => 1.25, 'blue' => 3, 'red' => 2, 'yellow' => 0, 'effect' => 1, 'satisfaction' => 0.25,
+        ]);
+        $payload = json_decode(DB::table('citizen_unseen_events')->value('payload'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame([
+            'psc' => '1.25', 'blue' => '3', 'red' => '2', 'yellow' => '0', 'effect' => '1', 'satisfaction' => '0.25',
+        ], $payload['reward']);
+    }
+
+    public function test_promote_rolls_back_when_prize_cannot_be_credited(): void
+    {
+        $this->actingAsSuperAdmin();
+        $user = User::factory()->create(['score' => 0]);
+        $level = Level::factory()->withScore(100)->create();
+        $level->prize()->create(['blue' => 3]);
+
+        $this->postJson(self::PROMOTE_PATH, ['user_id' => $user->id, 'score' => 100])->assertStatus(500);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'score' => 0]);
+        foreach (['level_user', 'citizen_unseen_events', 'wallet_mutation_operations', 'recieved_level_prizes'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
     public function test_promote_attaches_next_level_when_promotion_crosses_threshold(): void
     {
         $this->actingAsSuperAdmin();

@@ -24,6 +24,31 @@ trait CreatesUserLevelsApiSchema
             $table->json('payload');
             $table->unique(['user_id', 'event_type', 'source_id']);
         });
+        Schema::create('wallets', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            foreach (['psc', 'blue', 'red', 'yellow', 'effect', 'satisfaction'] as $asset) {
+                $table->decimal($asset, 20, 10)->default(0);
+            }
+            $table->timestamps();
+        });
+        Schema::create('recieved_level_prizes', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('level_prize_id');
+            $table->timestamps();
+        });
+        Schema::create('system_variables', function (Blueprint $table) {
+            $table->string('name');
+            $table->string('value');
+        });
+        Schema::create('wallet_mutation_operations', function (Blueprint $table) {
+            $table->string('idempotency_key')->unique();
+            $table->unsignedBigInteger('user_id');
+            $table->string('asset');
+            $table->string('direction');
+            $table->decimal('amount', 20, 10);
+        });
     }
 
     private function ensureUsersScoreColumn(): void
