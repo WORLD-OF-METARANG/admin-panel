@@ -120,6 +120,36 @@ class AuthenticatorVerificationApiTest extends TestCase
         });
     }
 
+    public function test_authenticator_rejects_a_code_at_the_start_of_the_next_interval(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+
+        $this->withProductionEnvironment(function () {
+            $admin = $this->actingAsSuperAdmin();
+            $secret = $this->enrollUsingSmsSession($admin);
+            $admin->refresh();
+            $this->confirmSession($this->currentCode($secret))
+                ->assertUnprocessable()->assertJsonValidationErrors('authenticator_code');
+
+            $this->travel(15)->minutes();
+            $expiredCode = $this->currentCode($secret);
+            $this->travel(30)->seconds();
+            $currentCode = $this->currentCode($secret);
+
+            // Consecutive intervals can independently generate the same digits.
+            while ($expiredCode === $currentCode) {
+                $this->travel(30)->seconds();
+                $expiredCode = $currentCode;
+                $currentCode = $this->currentCode($secret);
+            }
+
+            $this->confirmSession($expiredCode)
+                ->assertUnprocessable()->assertJsonValidationErrors('authenticator_code');
+            $this->getJson(self::STATUS)->assertJsonPath('data.verified', false);
+            $this->confirmSession($currentCode)->assertOk()->assertJsonPath('data.verified', true);
+        });
+    }
+
     public function test_authenticator_does_not_accept_an_sms_code_or_consume_it(): void
     {
         $this->freezeTime();

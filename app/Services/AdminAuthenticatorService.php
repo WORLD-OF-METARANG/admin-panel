@@ -85,8 +85,8 @@ class AdminAuthenticatorService
         $counter = $this->totp->verifyKeyNewer(
             Crypt::decryptString($encryptedSecret),
             $code,
-            $previousCounter,
-            1,
+            $previousCounter ?? 0,
+            0,
             intdiv(now()->timestamp, 30),
         );
 
