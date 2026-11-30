@@ -144,6 +144,13 @@ class VerificationController extends Controller
         ]);
     }
 
+    public function destroy(): JsonResponse
+    {
+        $this->phoneVerificationSession->clear();
+
+        return $this->status();
+    }
+
     private function sessionStatus(): array
     {
         return [

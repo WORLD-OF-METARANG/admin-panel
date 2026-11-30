@@ -198,6 +198,7 @@ Route::middleware([
 
             Route::prefix('phone-verification')->group(function () {
                 Route::get('status', 'status');
+                Route::delete('session', 'destroy');
                 Route::post('confirm', 'confirm');
             });
         });

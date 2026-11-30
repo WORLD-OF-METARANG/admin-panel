@@ -62,6 +62,12 @@ export const usePhoneVerificationStore = defineStore('phoneVerification', {
       }
     },
 
+    async endSession() {
+      const response = await apiClient.delete('/phone-verification/session')
+      this.applyStatus(response.data.data)
+      this.stopLocalCountdown()
+    },
+
     startLocalCountdown() {
       this.stopLocalCountdown()
 
