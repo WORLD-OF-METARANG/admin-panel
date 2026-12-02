@@ -26,7 +26,7 @@
         "@tailwindcss/postcss": "^4.1.16",
         "autoprefixer": "^10.4.21",
         "axios": "^1.21.0",
-        "ckeditor5": "47.6.2",
+        "ckeditor5": "47.7.4",
         "dompurify": "^3.4.17",
         "flatpickr": "^4.6.13",
         "jquery": "^3.7.1",
