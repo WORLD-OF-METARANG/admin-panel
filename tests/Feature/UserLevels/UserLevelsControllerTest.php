@@ -578,10 +578,10 @@ class UserLevelsControllerTest extends TestCase
             'psc' => 50000, 'blue' => 3, 'red' => 2, 'yellow' => 0, 'effect' => 1, 'satisfaction' => 0.25,
         ]);
         DB::table('system_variables')->insert(['name' => 'psc', 'value' => '40000']);
-        DB::table('wallets')->insert(['user_id' => $user->id, 'blue' => 3]);
+        DB::table('wallets')->insert(['user_id' => $user->id, 'psc' => 1.25]);
         DB::table('wallet_mutation_operations')->insert([
-            'idempotency_key' => "level-prize:{$user->id}:{$prize->id}:blue",
-            'user_id' => $user->id, 'asset' => 'blue', 'direction' => 'credit', 'amount' => '3.0000000000',
+            'idempotency_key' => "level-prize:{$user->id}:{$prize->id}:psc",
+            'user_id' => $user->id, 'asset' => 'psc', 'direction' => 'credit', 'amount' => '1.25',
         ]);
 
         $request = ['user_id' => $user->id, 'score' => 100];
@@ -613,6 +613,47 @@ class UserLevelsControllerTest extends TestCase
         foreach (['level_user', 'citizen_unseen_events', 'wallet_mutation_operations', 'recieved_level_prizes'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
+    }
+
+    public function test_promote_rejects_an_existing_credit_with_a_different_amount(): void
+    {
+        $this->actingAsSuperAdmin();
+        $user = User::factory()->create(['score' => 0]);
+        $level = Level::factory()->withScore(100)->create();
+        $prize = $level->prize()->create(['blue' => 3]);
+        DB::table('wallets')->insert(['user_id' => $user->id, 'blue' => 2]);
+        DB::table('wallet_mutation_operations')->insert([
+            'idempotency_key' => "level-prize:{$user->id}:{$prize->id}:blue",
+            'user_id' => $user->id,
+            'asset' => 'blue',
+            'direction' => 'credit',
+            'amount' => 2,
+        ]);
+
+        $this->postJson(self::PROMOTE_PATH, ['user_id' => $user->id, 'score' => 100])->assertStatus(500);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'score' => 0]);
+        $this->assertDatabaseHas('wallets', ['user_id' => $user->id, 'blue' => 2]);
+        $this->assertDatabaseCount('wallet_mutation_operations', 1);
+        $this->assertDatabaseCount('recieved_level_prizes', 0);
+        $this->assertDatabaseCount('citizen_unseen_events', 0);
+    }
+
+    public function test_promote_rejects_negative_prize_amounts(): void
+    {
+        $this->actingAsSuperAdmin();
+        $user = User::factory()->create(['score' => 0]);
+        $level = Level::factory()->withScore(100)->create();
+        $level->prize()->create(['satisfaction' => -1]);
+        DB::table('wallets')->insert(['user_id' => $user->id]);
+
+        $this->postJson(self::PROMOTE_PATH, ['user_id' => $user->id, 'score' => 100])->assertStatus(500);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'score' => 0]);
+        $this->assertDatabaseHas('wallets', ['user_id' => $user->id, 'satisfaction' => 0]);
+        $this->assertDatabaseCount('wallet_mutation_operations', 0);
+        $this->assertDatabaseCount('recieved_level_prizes', 0);
+        $this->assertDatabaseCount('citizen_unseen_events', 0);
     }
 
     public function test_promote_attaches_next_level_when_promotion_crosses_threshold(): void

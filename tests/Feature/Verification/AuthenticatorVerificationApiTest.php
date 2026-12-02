@@ -3,10 +3,12 @@
 namespace Tests\Feature\Verification;
 
 use App\Models\Admin;
+use App\Services\AdminAuthenticatorService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\ActsAsSuperAdmin;
 use Tests\Concerns\CreatesVerificationApiSchema;
@@ -89,6 +91,27 @@ class AuthenticatorVerificationApiTest extends TestCase
         });
 
         Notification::assertNothingSent();
+    }
+
+    public function test_only_one_confirmation_can_consume_a_code_when_both_read_the_same_counter(): void
+    {
+        $this->freezeTime();
+        $admin = $this->actingAsSuperAdmin();
+        $secret = $this->enrollUsingSmsSession($admin);
+        $this->travel(30)->seconds();
+
+        $firstRequestAdmin = $admin->fresh();
+        $secondRequestAdmin = $admin->fresh();
+        $code = $this->currentCode($secret);
+        $authenticator = app(AdminAuthenticatorService::class);
+
+        $authenticator->confirm($firstRequestAdmin, $code);
+
+        $this->assertSame(intdiv(now()->timestamp, 30), $admin->fresh()->authenticator_last_counter);
+        $this->assertThrows(
+            fn () => $authenticator->confirm($secondRequestAdmin, $code),
+            ValidationException::class,
+        );
     }
 
     public function test_setup_code_is_required_and_pending_enrollment_expires(): void
