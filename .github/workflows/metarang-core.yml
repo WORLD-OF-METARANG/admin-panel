@@ -1,8 +1,8 @@
 # ==============================================================================
-# WORLD-OF-METARANG — Unified Zero-Touch Repository Caller (v2.1.0)
-# All CI/Governance logic is centralized in WORLD-OF-METARANG/ci-actions@v2
+# WORLD-OF-METARANG — Unified Governance, CI & Security Gate Caller (v2.2.0)
+# Centralized Engine: WORLD-OF-METARANG/ci-actions@v2
 # ==============================================================================
-name: MetaRang Unified Governance & CI
+name: MetaRang Unified Governance, CI & Security
 
 on:
   pull_request:
@@ -10,6 +10,12 @@ on:
     types: [opened, edited, synchronize, reopened, labeled]
   push:
     branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  security-events: write
 
 jobs:
   governance:
@@ -24,9 +30,22 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: WORLD-OF-METARANG/ci-actions/.github/workflows/reusable-domain-pr-gates.yml@v2
 
+  security-gate:
+    if: github.event_name == 'pull_request'
+    uses: WORLD-OF-METARANG/ci-actions/.github/workflows/gate-orchestrator.yml@v2
+    with:
+      staging_url: ${{ vars.STAGING_URL }}
+      enable_ai_review: true
+      primary_model: "gemini-3.8-flash"
+      fallback_model: "gemini-2.5-flash"
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      STAGING_SCANNER_HEADER: ${{ secrets.STAGING_SCANNER_HEADER }}
+      STAGING_BOT_AUTH_JSON: ${{ secrets.STAGING_BOT_AUTH_JSON }}
+
   ai-spec-gate:
     if: github.event_name == 'pull_request'
-    needs: [governance]
+    needs: [governance, security-gate]
     uses: WORLD-OF-METARANG/ci-actions/.github/workflows/reusable-ai-spec-gate.yml@v2
     with:
       is_hub_tracked: ${{ needs.governance.outputs.is_hub_tracked }}
