@@ -1,4 +1,5 @@
 <!-- METARANG-7LANG-HEADER-START -->
+<!-- METARANG-DOC-REV: 2026-12-20T20:32:07Z | e04e4e7b8e09 -->
 <div dir="ltr" lang="tr-TR" itemscope itemtype="https://schema.org/SoftwareSourceCode">
   <meta itemprop="name" content="WORLD-OF-METARANG / admin-panel" />
   <meta itemprop="codeRepository" content="https://github.com/WORLD-OF-METARANG/admin-panel" />
